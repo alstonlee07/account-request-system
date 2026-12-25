@@ -7,6 +7,7 @@ export type User = {
 
 export type AccountRequest = {
   id: number;
+  requesterId: number;
   systemName: string;
   status: string;
   reason: string;

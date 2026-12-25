@@ -29,7 +29,7 @@ This project simulates a common enterprise workflow: **request → review → de
 - Managers can approve or reject pending requests with a review comment
 - Employees can cancel their own pending requests
 - **Duplicate-request prevention**: an employee cannot submit a second pending request for the same system while one is already pending
-- **Role-based authorization**: only managers can approve/reject; only the original requester can cancel their own request
+- **Role-based authorization**: only managers can approve/reject, and never their own request; only the original requester can cancel their own request
 - **State machine enforcement**: requests can only transition out of `PENDING` once — no re-approving or re-rejecting a finalized request
 - Centralized error handling with consistent JSON error responses and correct HTTP status codes
 - Input validation on all write operations
@@ -39,7 +39,7 @@ This project simulates a common enterprise workflow: **request → review → de
 - **Identity switcher**: pick which seeded user to act as, standing in for a real login flow (the API itself is stateless and relies on the `X-User-Id` header — see [Design Decisions](#design-decisions))
 - **Request list** showing system name, status, requester reason, and review comment, with a **status filter** (`PENDING` / `APPROVED` / `REJECTED` / `CANCELLED` / all) backed by the API's `?status=` query parameter
 - **New request form** for employees to submit account requests
-- **Approve / reject / cancel actions**, conditionally rendered by role and request status; rejecting opens an inline comment field scoped to that row
+- **Approve / reject / cancel actions**, conditionally rendered by role, request ownership, and status (managers can cancel, but not review, their own requests); rejecting opens an inline comment field scoped to that row
 - Inline error feedback when an API call fails (e.g. duplicate pending request, invalid state transition)
 - Fully typed against the backend's DTO shapes (`User`, `AccountRequest`)
 
@@ -68,7 +68,7 @@ Requests and responses are decoupled from JPA entities via DTOs, and all busines
 | Role | Capabilities |
 |---|---|
 | `EMPLOYEE` | Submit requests, view own requests, cancel own pending requests |
-| `MANAGER` | View all requests, approve/reject any pending request |
+| `MANAGER` | Submit requests, view all requests, approve/reject pending requests submitted by others, cancel own pending requests |
 
 ```
               ┌──────────► APPROVED   (final, by MANAGER)
@@ -111,12 +111,12 @@ All requests (except `GET /api/users`) require an `X-User-Id` header identifying
 
 | Method | Endpoint | Role | Description |
 |---|---|---|---|
-| POST | `/api/requests` | EMPLOYEE | Submit a new account request |
+| POST | `/api/requests` | EMPLOYEE / MANAGER | Submit a new account request |
 | GET | `/api/requests` | EMPLOYEE / MANAGER | List requests (employees see only their own; managers see all). Supports `?status=` filter |
 | GET | `/api/requests/{id}` | EMPLOYEE / MANAGER | Get a single request (employees can only view their own) |
-| PATCH | `/api/requests/{id}/approve` | MANAGER | Approve a pending request |
-| PATCH | `/api/requests/{id}/reject` | MANAGER | Reject a pending request (requires a `comment`) |
-| PATCH | `/api/requests/{id}/cancel` | EMPLOYEE | Cancel your own pending request |
+| PATCH | `/api/requests/{id}/approve` | MANAGER | Approve a pending request (not your own) |
+| PATCH | `/api/requests/{id}/reject` | MANAGER | Reject a pending request (not your own; requires a `comment`) |
+| PATCH | `/api/requests/{id}/cancel` | EMPLOYEE / MANAGER | Cancel your own pending request |
 | GET | `/api/users` | — | List all users (for testing purposes, since there is no signup/login flow) |
 
 ### Example: Create a request
@@ -137,6 +137,7 @@ Content-Type: application/json
 ```json
 {
   "id": 1,
+  "requesterId": 1,
   "requesterName": "Alice Employee",
   "systemName": "VPN Access",
   "reason": "Need remote access to the internal network for development work",
