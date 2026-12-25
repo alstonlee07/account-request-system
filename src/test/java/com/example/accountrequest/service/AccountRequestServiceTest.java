@@ -2,6 +2,7 @@ package com.example.accountrequest.service;
 
 import com.example.accountrequest.dto.AccountRequestResponseDto;
 import com.example.accountrequest.dto.CreateAccountRequestDto;
+import com.example.accountrequest.dto.RejectRequestDto;
 import com.example.accountrequest.entity.AccountRequest;
 import com.example.accountrequest.entity.RequestStatus;
 import com.example.accountrequest.entity.Role;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 
@@ -82,5 +84,51 @@ class AccountRequestServiceTest {
 
         assertThrows(UnauthorizedActionException.class,
                 () -> accountRequestService.approveRequest(100L, 1L));
+    }
+
+    @Test
+    void approveRequest_ownRequest_throwsUnauthorizedAndStaysPending() {
+        User bob = managerWithId(2L);
+        AccountRequest request = new AccountRequest(bob, "VPN Access", "需要遠端連線公司內部網路");
+        when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+        when(accountRequestRepository.findById(100L)).thenReturn(Optional.of(request));
+
+        assertThrows(UnauthorizedActionException.class,
+                () -> accountRequestService.approveRequest(100L, 2L));
+        assertThat(request.getStatus()).isEqualTo(RequestStatus.PENDING);
+    }
+
+    @Test
+    void rejectRequest_ownRequest_throwsUnauthorizedAndStaysPending() {
+        User bob = managerWithId(2L);
+        AccountRequest request = new AccountRequest(bob, "VPN Access", "需要遠端連線公司內部網路");
+        when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+        when(accountRequestRepository.findById(100L)).thenReturn(Optional.of(request));
+
+        assertThrows(UnauthorizedActionException.class,
+                () -> accountRequestService.rejectRequest(100L, 2L, new RejectRequestDto()));
+        assertThat(request.getStatus()).isEqualTo(RequestStatus.PENDING);
+    }
+
+    @Test
+    void approveRequest_otherUsersRequest_becomesApproved() {
+        User bob = managerWithId(2L);
+        ReflectionTestUtils.setField(alice, "id", 1L);
+        AccountRequest request = new AccountRequest(alice, "VPN Access", "需要遠端連線公司內部網路");
+        when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+        when(accountRequestRepository.findById(100L)).thenReturn(Optional.of(request));
+
+        AccountRequestResponseDto result = accountRequestService.approveRequest(100L, 2L);
+
+        assertThat(result.getStatus()).isEqualTo(RequestStatus.APPROVED);
+        assertThat(result.getReviewedByName()).isEqualTo("Bob Manager");
+        assertThat(result.getRequesterId()).isEqualTo(1L);
+    }
+
+    // id 由資料庫產生且沒有 setter,測試中用反射設定
+    private User managerWithId(Long id) {
+        User manager = new User("Bob Manager", "bob@example.com", Role.MANAGER);
+        ReflectionTestUtils.setField(manager, "id", id);
+        return manager;
     }
 }

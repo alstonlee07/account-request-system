@@ -55,6 +55,7 @@ public class AccountRequestService {
         requireManagerRole(manager);
 
         AccountRequest request = getRequestOrThrow(requestId);
+        requireNotOwnRequest(request, managerId);
         requirePendingStatus(request);
 
         request.setStatus(RequestStatus.APPROVED);
@@ -70,6 +71,7 @@ public class AccountRequestService {
         requireManagerRole(manager);
 
         AccountRequest request = getRequestOrThrow(requestId);
+        requireNotOwnRequest(request, managerId);
         requirePendingStatus(request);
 
         request.setStatus(RequestStatus.REJECTED);
@@ -142,6 +144,12 @@ public class AccountRequestService {
         }
     }
 
+    private void requireNotOwnRequest(AccountRequest request, Long reviewerId) {
+        if (request.getRequester().getId().equals(reviewerId)) {
+            throw new UnauthorizedActionException("你不能審核自己送出的申請");
+        }
+    }
+
     private void requirePendingStatus(AccountRequest request) {
         if (request.getStatus() != RequestStatus.PENDING) {
             throw new InvalidRequestStateException(
@@ -154,6 +162,7 @@ public class AccountRequestService {
 
         return new AccountRequestResponseDto(
                 request.getId(),
+                request.getRequester().getId(),
                 request.getRequester().getName(),
                 request.getSystemName(),
                 request.getReason(),

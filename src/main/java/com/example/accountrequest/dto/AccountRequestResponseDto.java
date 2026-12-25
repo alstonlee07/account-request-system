@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 public class AccountRequestResponseDto {
 
     private final Long id;
+    private final Long requesterId;
     private final String requesterName;
     private final String systemName;
     private final String reason;
@@ -17,10 +18,11 @@ public class AccountRequestResponseDto {
     private final LocalDateTime updatedAt;
     private final LocalDateTime reviewedAt;
 
-    public AccountRequestResponseDto(Long id, String requesterName, String systemName, String reason,
+    public AccountRequestResponseDto(Long id, Long requesterId, String requesterName, String systemName, String reason,
                                       RequestStatus status, String reviewedByName, String reviewComment,
                                       LocalDateTime createdAt, LocalDateTime updatedAt, LocalDateTime reviewedAt) {
         this.id = id;
+        this.requesterId = requesterId;
         this.requesterName = requesterName;
         this.systemName = systemName;
         this.reason = reason;
@@ -34,6 +36,10 @@ public class AccountRequestResponseDto {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getRequesterId() {
+        return requesterId;
     }
 
     public String getRequesterName() {

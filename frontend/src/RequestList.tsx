@@ -14,6 +14,12 @@ type RequestListProps = {
 function RequestList({ requests, currentUser, statusFilter, setStatusFilter, handleApprove, handleReject, handleCancel }: RequestListProps) {
     const [rejectingId, setRejectingId] = useState<number | null>(null);
     const [rejectComment, setRejectComment] = useState('');
+
+    // 按鈕只是輔助顯示,真正的權限檢查在後端 Service 層
+    const isOwnPending = (request: AccountRequest) =>
+        request.status === 'PENDING' && request.requesterId === currentUser.id;
+    const canReview = (request: AccountRequest) =>
+        request.status === 'PENDING' && currentUser.role === 'MANAGER' && request.requesterId !== currentUser.id;
   
     return (
     <div>
@@ -45,14 +51,14 @@ function RequestList({ requests, currentUser, statusFilter, setStatusFilter, han
                     <td>{request.reason}</td>
                     <td>{request.reviewComment || '-'}</td>
                     <td>
-                        {currentUser.role === 'MANAGER' && request.status === 'PENDING' && rejectingId !== request.id && (
+                        {canReview(request) && rejectingId !== request.id && (
                             <>
                             <button className="approve-btn" onClick={() => handleApprove(request.id)}>核准</button>
                             <button className="reject-btn" onClick={() => setRejectingId(request.id)}>拒絕</button>
                             </>
                         )}
 
-                        {rejectingId === request.id && (
+                        {canReview(request) && rejectingId === request.id && (
                             <>
                             <input
                                 type="text"
@@ -75,7 +81,7 @@ function RequestList({ requests, currentUser, statusFilter, setStatusFilter, han
                             </>
                         )}
 
-                        {currentUser.role === 'EMPLOYEE' && request.status === 'PENDING' && (
+                        {isOwnPending(request) && (
                             <button className="cancel-btn" onClick={() => handleCancel(request.id)}>取消</button>
                         )}
                     </td>
