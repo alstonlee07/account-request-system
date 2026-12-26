@@ -18,6 +18,7 @@ services:
     depends_on:
       - mysql
     environment:
+      TZ: Asia/Taipei
       DB_URL: jdbc:mysql://mysql:3306/account_request_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Taipei
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD}
